@@ -22,12 +22,12 @@ export interface Stream {
   id: string; user_id: string; user_login: string; user_name: string;
   game_id: string; game_name: string; title: string; viewer_count: number;
   language: string; thumbnail_url: string; started_at: string; tags?: string[];
-  profile_image_url?: string;
+  profile_image_url?: string | undefined;
 }
 export interface Game { id: string; name: string; box_art_url: string }
 
 export const getStreams = createServerFn({ method: "GET" })
-  .inputValidator((i: { gameId?: string; language?: string; after?: string; logins?: string[] }) => i)
+  .inputValidator((i: { gameId?: string | undefined; language?: string | undefined; after?: string | undefined; logins?: string[] }) => i)
   .handler(async ({ data }) => {
     const q = new URLSearchParams({ first: "40" });
     if (data.gameId) q.set("game_id", data.gameId);

@@ -22,7 +22,7 @@ export const Route = createFileRoute("/")({
 
 type Panel = null | "channel" | "vods" | "clips" | "links" | "discover" | "settings";
 type Details = Awaited<ReturnType<typeof getChannelDetails>>;
-interface Filters { gameId?: string; gameName?: string; language?: string; maxViewers?: number }
+interface Filters { gameId?: string | undefined; gameName?: string | undefined; language?: string | undefined; maxViewers?: number | undefined }
 const DEFAULT_CALIB: Calib = { minX: 0.3, maxX: 0.7, minY: 0.35, maxY: 0.65 };
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : `${n}`);
 
@@ -124,7 +124,8 @@ function StreamVision() {
   }, [next, prev, applyFilters, openTwitch, filters, fetchGame]);
 
   const listen = () => {
-    const W = window as unknown as { SpeechRecognition?: new () => SpeechRecognition; webkitSpeechRecognition?: new () => SpeechRecognition };
+    type SR = { lang: string; start(): void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void };
+    const W = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
     const SR = W.SpeechRecognition ?? W.webkitSpeechRecognition;
     if (!SR) return say("Voice isn't supported in this browser — type instead.");
     const r = new SR(); r.lang = "en-US";

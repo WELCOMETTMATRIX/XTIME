@@ -62,6 +62,13 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
+  --font-display: "Chakra Petch", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --animate-slide-up: slide-up 0.45s cubic-bezier(.2,.8,.2,1);
+  --animate-slide-down: slide-down 0.45s cubic-bezier(.2,.8,.2,1);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -73,26 +80,31 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
+  --radius: 0.875rem;
+  --background: oklch(0.13 0.02 250);
+  --foreground: oklch(0.96 0.01 220);
+  --card: oklch(0.17 0.025 250);
+  --card-foreground: oklch(0.96 0.01 220);
+  --popover: oklch(0.17 0.025 250);
+  --popover-foreground: oklch(0.96 0.01 220);
+  --primary: oklch(0.85 0.15 195);
+  --primary-foreground: oklch(0.15 0.03 250);
+  --secondary: oklch(0.22 0.03 250);
+  --secondary-foreground: oklch(0.96 0.01 220);
+  --muted: oklch(0.22 0.03 250);
+  --muted-foreground: oklch(0.68 0.03 230);
+  --accent: oklch(0.82 0.17 75);
+  --accent-foreground: oklch(0.15 0.03 250);
+  --destructive: oklch(0.65 0.22 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --live: oklch(0.62 0.24 25);
+  --live-foreground: oklch(0.98 0 0);
+  --border: oklch(0.85 0.15 195 / 15%);
+  --input: oklch(0.85 0.15 195 / 20%);
+  --ring: oklch(0.85 0.15 195);
+  --glass: oklch(0.18 0.03 250 / 55%);
+  --gradient-ambient: radial-gradient(60% 50% at 20% 0%, oklch(0.85 0.15 195 / 12%), transparent), radial-gradient(50% 40% at 90% 100%, oklch(0.82 0.17 75 / 8%), transparent);
+  --shadow-glow: 0 0 0 1px oklch(0.85 0.15 195 / 15%), 0 30px 80px -20px oklch(0.85 0.15 195 / 25%);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -153,3 +165,19 @@
     color: var(--color-foreground);
   }
 }
+
+@layer components {
+  .glass { background: var(--glass); backdrop-filter: blur(18px) saturate(1.4); border: 1px solid var(--border); }
+  .btn-hud { @apply rounded-lg border border-border bg-secondary/60 px-3 py-1.5 text-xs font-display uppercase tracking-widest transition hover:border-primary hover:text-primary; }
+  .btn-hud-primary { @apply rounded-lg bg-primary px-4 py-2 text-xs font-display font-bold uppercase tracking-widest text-primary-foreground shadow-[var(--shadow-glow)] transition hover:brightness-110; }
+  .gaze-hot { outline: 2px solid var(--primary); outline-offset: 3px; box-shadow: 0 0 24px oklch(0.85 0.15 195 / 50%); }
+  .jarvis-orb { @apply h-3 w-3 rounded-full bg-primary; box-shadow: 0 0 12px var(--primary); animation: pulse 2s infinite; }
+  .gaze-zone { @apply pointer-events-none fixed z-40 flex items-center justify-center font-display text-xs tracking-[0.4em] text-primary; background: linear-gradient(var(--zd), oklch(0.85 0.15 195 / 35%), transparent); }
+  .gaze-zone-next { @apply inset-x-0 bottom-0 h-24; --zd: to top; }
+  .gaze-zone-prev { @apply inset-x-0 top-0 h-24; --zd: to bottom; }
+  .gaze-zone-info { @apply inset-y-0 right-0 w-24; --zd: to left; }
+  .gaze-zone-close { @apply inset-y-0 left-0 w-24; --zd: to right; }
+  .calib-dot { @apply absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary; box-shadow: 0 0 30px var(--primary); animation: pulse 1s infinite; }
+}
+@keyframes slide-up { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes slide-down { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }

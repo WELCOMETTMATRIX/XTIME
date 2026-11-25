@@ -46,6 +46,7 @@ function StreamVision() {
   const [cmd, setCmd] = useState("");
   const [listening, setListening] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const swipeRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const wheelRef = useRef(0);
@@ -236,10 +237,10 @@ function StreamVision() {
       {/* Vertical 9:16 stage */}
       <section className="absolute inset-0 flex items-center justify-center md:py-4">
         <div className="relative h-full w-full overflow-hidden bg-card md:aspect-[9/16] md:w-auto md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-glow)]">
-          <TwitchPlayer ref={playerRef} channel={current?.user_login ?? null} />
-          {/* swipe surface (TikTok style) */}
+          <TwitchPlayer ref={playerRef} channel={current?.user_login ?? null} onPlayingChange={setPlaying} />
+          {/* swipe surface (TikTok style) — lets clicks through when paused/gated so Twitch's Start Watching & Play buttons work */}
           <div
-            className="absolute inset-0 z-[5] touch-none"
+            className={`absolute inset-0 z-[5] touch-none ${playing ? "" : "pointer-events-none"}`}
             onPointerDown={(e) => { swipeRef.current = { x: e.clientX, y: e.clientY, t: Date.now() }; }}
             onPointerUp={(e) => {
               const s = swipeRef.current; swipeRef.current = null; if (!s) return;
@@ -273,7 +274,16 @@ function StreamVision() {
 
           {/* Stream info */}
           {current && (
-            <div key={current.id} className={`absolute bottom-0 left-0 right-20 z-10 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${dir === "up" ? "animate-slide-up" : "animate-slide-down"}`}>
+            <div
+              key={current.id}
+              className={`absolute bottom-0 left-0 right-20 z-10 touch-none p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${dir === "up" ? "animate-slide-up" : "animate-slide-down"}`}
+              onPointerDown={(e) => { swipeRef.current = { x: e.clientX, y: e.clientY, t: Date.now() }; }}
+              onPointerUp={(e) => {
+                const s = swipeRef.current; swipeRef.current = null; if (!s) return;
+                const dy = e.clientY - s.y;
+                if (Math.abs(dy) >= 40) { if (dy < 0) next(); else prev(); }
+              }}
+            >
               <button data-gaze onClick={() => setPanel("channel")} className="font-display text-lg font-bold">@{current.user_name}</button>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 <span className="rounded bg-live px-1.5 py-0.5 font-bold text-live-foreground">LIVE</span>
@@ -284,10 +294,11 @@ function StreamVision() {
           )}
 
           {/* Right action column */}
-          <nav className="absolute bottom-24 right-2 z-20 flex flex-col items-center gap-3">
+          <nav className="absolute bottom-20 right-2 z-20 flex flex-col items-center gap-2">
             {current?.profile_image_url && (
               <button data-gaze onClick={() => setPanel("channel")}><img src={current.profile_image_url} alt="" className="h-11 w-11 rounded-full ring-2 ring-primary" /></button>
             )}
+            <RailBtn label={playing ? "Pause" : "Play"} icon={playing ? "❚❚" : "▶"} onClick={() => playerRef.current?.togglePause()} />
             <RailBtn label="Info" icon="ⓘ" onClick={() => setPanel(panel === "channel" ? null : "channel")} />
             <RailBtn label="Past" icon="⏪" onClick={() => setPanel("vods")} />
             <RailBtn label="Clips" icon="✂" onClick={() => setPanel("clips")} />

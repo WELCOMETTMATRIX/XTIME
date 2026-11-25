@@ -88,3 +88,30 @@ export const getChannelDetails = createServerFn({ method: "GET" })
       links,
     };
   });
+
+/** Creates a Twitch clip of the last ~30s of a live stream, as the connected Twitch account (needs clips:edit). */
+export const createClip = createServerFn({ method: "POST" })
+  .inputValidator((i: { broadcasterId: string }) => {
+    if (!/^\d+$/.test(i.broadcasterId)) throw new Error("Invalid broadcaster");
+    return i;
+  })
+  .handler(async ({ data }) => {
+    const lovable = process.env["LOVABLE_API_KEY"];
+    const twitch = process.env["TWITCH_API_KEY"];
+    if (!lovable || !twitch) throw new Error("Twitch is not connected");
+    const res = await fetch(`${GATEWAY_URL}/clips?broadcaster_id=${data.broadcasterId}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": twitch },
+    });
+    const body = await res.text();
+    if (!res.ok) {
+      console.error(`Clip failed [${res.status}]: ${body}`);
+      if (res.status === 401 || res.status === 403) return { ok: false as const, error: "The connected Twitch account can't make clips yet (it needs clip permission)." };
+      if (res.status === 404) return { ok: false as const, error: "This channel doesn't allow clips right now." };
+      return { ok: false as const, error: `Twitch couldn't make the clip [${res.status}].` };
+    }
+    const j = JSON.parse(body) as { data: { id: string; edit_url: string }[] };
+    const c = j.data[0];
+    if (!c) return { ok: false as const, error: "Twitch returned no clip." };
+    return { ok: true as const, id: c.id, editUrl: c.edit_url, url: `https://clips.twitch.tv/${c.id}` };
+  });

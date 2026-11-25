@@ -5,8 +5,6 @@ import { getStreams, getTopGames, findGame, getChannelDetails, type Stream, type
 import { Tracker, mapGaze, type Calib, type Frame, type Gesture } from "@/lib/tracking";
 import { parseCommand } from "@/lib/commands";
 import { TwitchPlayer, type PlayerHandle } from "@/components/sv/TwitchPlayer";
-import { TwitchChat } from "@/components/sv/TwitchChat";
-import { detectStreamerFocus } from "@/lib/autoCenter";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -49,8 +47,6 @@ function StreamVision() {
   const [listening, setListening] = useState(false);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [focus, setFocus] = useState<{ x: number; label: string }>({ x: 0.5, label: "Center" });
   const [aiOpen, setAiOpen] = useState(false);
   const swipeRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const wheelRef = useRef(0);
@@ -97,15 +93,6 @@ function StreamVision() {
   useEffect(() => { void load({}, false); void fetchGames().then(setGames).catch(() => {}); }, [load, fetchGames]);
   useEffect(() => { if (streams.length && idx >= streams.length - 3 && cursor && !loading) void load(filters, true, cursor); }, [idx, streams.length, cursor, loading, filters, load]);
   useEffect(() => { setDetails(null); if (current) void fetchDetails({ data: { userId: current.user_id } }).then(setDetails).catch(() => {}); }, [current?.user_id, fetchDetails]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!current) return;
-    let cancelled = false;
-    setFocus({ x: 0.5, label: "Framing…" });
-    void detectStreamerFocus(current.thumbnail_url, current.game_name).then((res) => {
-      if (!cancelled) setFocus({ x: res.focusX, label: res.label });
-    });
-    return () => { cancelled = true; };
-  }, [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const applyFilters = useCallback((f: Filters) => { seen.current.clear(); setFilters(f); setPanel(null); void load(f, false); }, [load]);
   const next = useCallback(() => { setDir("up"); setIdx((i) => Math.min(i + 1, Math.max(streams.length - 1, 0))); }, [streams.length]);
@@ -127,14 +114,6 @@ function StreamVision() {
       case "vods": setPanel("vods"); return say("Showing past broadcasts.");
       case "clips": setPanel("clips"); return say("Showing clips.");
       case "links": setPanel("links"); return say("Showing social links.");
-      case "chat": setChatOpen((o) => !o); setPanel(null); return say("Toggled live chat.");
-      case "center": {
-        if (c.position === "left") { setFocus({ x: 0.12, label: "Left cam" }); return say("Centered on the left."); }
-        if (c.position === "right") { setFocus({ x: 0.88, label: "Right cam" }); return say("Centered on the right."); }
-        if (c.position === "middle") { setFocus({ x: 0.5, label: "Center" }); return say("Centered in the middle."); }
-        if (current) void detectStreamerFocus(current.thumbnail_url, current.game_name).then((r) => setFocus({ x: r.focusX, label: r.label }));
-        return say("Auto-centering the streamer.");
-      }
       case "openTwitch": openTwitch(); return say("Opened on Twitch.");
       case "pause": playerRef.current?.togglePause(); return say("Toggled playback.");
       case "mute": setMuted(playerRef.current?.toggleMute() ?? true); return say("Toggled sound.");
@@ -258,7 +237,7 @@ function StreamVision() {
       {/* Vertical 9:16 stage */}
       <section className="absolute inset-0 flex items-center justify-center md:py-4">
         <div className="relative h-full w-full overflow-hidden bg-card md:aspect-[9/16] md:w-auto md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-glow)]">
-          <TwitchPlayer ref={playerRef} channel={current?.user_login ?? null} focusX={focus.x} onPlayingChange={setPlaying} />
+          <TwitchPlayer ref={playerRef} channel={current?.user_login ?? null} onPlayingChange={setPlaying} />
           {/* swipe surface (TikTok style) — lets clicks through when paused/gated so Twitch's Start Watching & Play buttons work */}
           <div
             className={`absolute inset-0 z-[5] touch-none ${playing ? "" : "pointer-events-none"}`}
@@ -282,21 +261,9 @@ function StreamVision() {
 
           {/* Top bar */}
           <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <button data-gaze onClick={() => setPanel("discover")} className="glass truncate rounded-full px-3 py-1 text-xs font-mono">
-                {filterLabel} · {streams.length ? idx + 1 : 0}/{streams.length}
-              </button>
-              {current && (
-                <button
-                  data-gaze
-                  title="Cycle streamer framing"
-                  onClick={() => setFocus((f) => f.x < 0.35 ? { x: 0.5, label: "Center" } : f.x < 0.65 ? { x: 0.88, label: "Right cam" } : { x: 0.12, label: "Left cam" })}
-                  className="glass shrink-0 rounded-full px-2.5 py-1 text-[10px] font-mono text-primary"
-                >
-                  ◎ {focus.label}
-                </button>
-              )}
-            </div>
+            <button data-gaze onClick={() => setPanel("discover")} className="glass truncate rounded-full px-3 py-1 text-xs font-mono">
+              {filterLabel} · {streams.length ? idx + 1 : 0}/{streams.length}
+            </button>
             {trackOn ? (
               <div className="flex gap-1.5">
                 <button data-gaze onClick={() => setPausedTrack((p) => !p)} className="btn-hud">{paused ? "▶" : "❚❚"}</button>
@@ -332,7 +299,6 @@ function StreamVision() {
               <button data-gaze onClick={() => setPanel("channel")}><img src={current.profile_image_url} alt="" className="h-11 w-11 rounded-full ring-2 ring-primary" /></button>
             )}
             <RailBtn label={playing ? "Pause" : "Play"} icon={playing ? "❚❚" : "▶"} onClick={() => playerRef.current?.togglePause()} />
-            <RailBtn label="Chat" icon="💬" onClick={() => { setPanel(null); setChatOpen((o) => !o); }} />
             <RailBtn label="Info" icon="ⓘ" onClick={() => setPanel(panel === "channel" ? null : "channel")} />
             <RailBtn label="Past" icon="⏪" onClick={() => setPanel("vods")} />
             <RailBtn label="Clips" icon="✂" onClick={() => setPanel("clips")} />
@@ -378,7 +344,6 @@ function StreamVision() {
       {aiOpen && <button onClick={() => setAiOpen(false)} className="fixed bottom-6 right-20 z-40 text-xs text-muted-foreground md:right-24">hide</button>}
 
       {/* Panels: bottom sheet */}
-      {chatOpen && current && <TwitchChat channel={current.user_login} onClose={() => setChatOpen(false)} />}
       {panel && (
         <div className="glass fixed inset-x-0 bottom-0 z-30 max-h-[75dvh] overflow-y-auto rounded-t-3xl p-5 animate-slide-up md:inset-x-auto md:left-1/2 md:w-[32rem] md:-translate-x-1/2">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/40" />

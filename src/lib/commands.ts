@@ -1,8 +1,7 @@
 export type Command =
   | { type: "next" } | { type: "prev" } | { type: "feed" }
-  | { type: "channel" } | { type: "vods" } | { type: "clips" } | { type: "links" } | { type: "chat" }
+  | { type: "channel" } | { type: "vods" } | { type: "clips" } | { type: "links" }
   | { type: "openTwitch" } | { type: "pause" } | { type: "mute" }
-  | { type: "center"; position: "auto" | "left" | "middle" | "right" }
   | { type: "game"; query: string } | { type: "language"; code: string }
   | { type: "maxViewers"; value: number } | { type: "followed" }
   | { type: "unknown"; text: string };
@@ -28,13 +27,6 @@ export function parseCommand(raw: string): Command {
   if (/past (broadcast|stream)|vods?|videos/.test(t)) return { type: "vods" };
   if (/clips?|highlights?/.test(t)) return { type: "clips" };
   if (/social|links?|website/.test(t)) return { type: "links" };
-  if (/\bchat\b/.test(t)) return { type: "chat" };
-  if (/center|frame|focus/.test(t)) {
-    if (/left/.test(t)) return { type: "center", position: "left" };
-    if (/right/.test(t)) return { type: "center", position: "right" };
-    if (/middle|mid/.test(t)) return { type: "center", position: "middle" };
-    return { type: "center", position: "auto" };
-  }
   if (/on twitch|original|visit/.test(t)) return { type: "openTwitch" };
   if (/channel|profile|bio|info/.test(t)) return { type: "channel" };
   if (/pause|resume|play/.test(t)) return { type: "pause" };

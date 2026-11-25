@@ -32,7 +32,7 @@ const loadScript = () =>
     document.head.appendChild(s);
   }));
 
-export const TwitchPlayer = forwardRef<PlayerHandle, { channel: string | null; focusX?: number; onPlayingChange?: (playing: boolean) => void }>(({ channel, focusX = 0.5, onPlayingChange }, ref) => {
+export const TwitchPlayer = forwardRef<PlayerHandle, { channel: string | null; onPlayingChange?: (playing: boolean) => void }>(({ channel, onPlayingChange }, ref) => {
   const el = useRef<HTMLDivElement>(null);
   const p = useRef<TwitchPlayerApi | null>(null);
   const first = useRef<string | null>(null);
@@ -78,13 +78,6 @@ export const TwitchPlayer = forwardRef<PlayerHandle, { channel: string | null; f
     setVolume: (v) => { p.current?.setMuted(false); p.current?.setVolume(v); },
   }));
 
-  const pct = Math.max(0, Math.min(1, focusX)) * 100;
-  return (
-    <div
-      ref={el}
-      style={{ left: `${pct}%`, transform: `translateX(-${pct}%)` }}
-      className="absolute top-0 h-full aspect-video transition-all duration-500 ease-out [&_iframe]:h-full [&_iframe]:w-full"
-    />
-  );
+  return <div ref={el} className="absolute left-1/2 top-0 h-full aspect-video -translate-x-1/2 [&_iframe]:h-full [&_iframe]:w-full" />;
 });
 TwitchPlayer.displayName = "TwitchPlayer";

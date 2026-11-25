@@ -9,9 +9,9 @@ import { TwitchPlayer, type PlayerHandle } from "@/components/sv/TwitchPlayer";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "StreamVision — Browse Twitch live with your eyes and hands" },
+      { title: "Anomalyxis Live — Browse Twitch live with your eyes and hands" },
       { name: "description", content: "A vertical Twitch live feed you control with eye tracking, hand gestures and voice commands." },
-      { property: "og:title", content: "StreamVision — Hands-free Twitch" },
+      { property: "og:title", content: "Anomalyxis Live — Hands-free Twitch" },
       { property: "og:description", content: "Swipe Twitch lives with your eyes and hands, TikTok style." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -42,10 +42,13 @@ function StreamVision() {
   const [panel, setPanel] = useState<Panel>(null);
   const [details, setDetails] = useState<Details | null>(null);
   const [games, setGames] = useState<Game[]>([]);
-  const [log, setLog] = useState<{ who: "you" | "jarvis"; text: string }[]>([{ who: "jarvis", text: "Online. Try “find live Fortnite streamers”." }]);
+  const [log, setLog] = useState<{ who: "you" | "jarvis"; text: string }[]>([{ who: "jarvis", text: "Hi, I'm Anomalyxis. Tap me and say “next” or “find Fortnite streams”." }]);
   const [cmd, setCmd] = useState("");
   const [listening, setListening] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [aiOpen, setAiOpen] = useState(false);
+  const swipeRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  const wheelRef = useRef(0);
 
   // tracking
   const camRef = useRef<HTMLVideoElement>(null);
@@ -94,7 +97,10 @@ function StreamVision() {
   const next = useCallback(() => { setDir("up"); setIdx((i) => Math.min(i + 1, Math.max(streams.length - 1, 0))); }, [streams.length]);
   const prev = useCallback(() => { setDir("down"); setIdx((i) => Math.max(i - 1, 0)); }, []);
   const openTwitch = useCallback(() => { if (current) window.open(`https://twitch.tv/${current.user_login}`, "_blank", "noopener"); }, [current]);
-  const say = (text: string) => setLog((l) => [...l.slice(-6), { who: "jarvis", text }]);
+  const say = (text: string) => {
+    setLog((l) => [...l.slice(-6), { who: "jarvis", text }]);
+    try { const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch { /* no voice */ }
+  };
 
   const run = useCallback(async (text: string) => {
     setLog((l) => [...l.slice(-6), { who: "you", text }]);
@@ -224,108 +230,129 @@ function StreamVision() {
   const filterLabel = [filters.gameName, filters.language?.toUpperCase(), filters.maxViewers ? `<${fmt(filters.maxViewers)}` : null].filter(Boolean).join(" · ") || "Top live";
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-background text-foreground font-body">
+    <main className="relative h-[100dvh] w-screen overflow-hidden bg-background text-foreground font-body">
       <div className="pointer-events-none absolute inset-0 bg-[image:var(--gradient-ambient)]" />
 
-      {/* Feed */}
-      <section className="absolute inset-0 flex items-center justify-center p-4 pb-20 md:pl-24 md:pr-[26rem]">
-        <div className="relative aspect-video w-full max-h-full overflow-hidden rounded-3xl border border-border shadow-[var(--shadow-glow)] bg-card">
+      {/* Vertical 9:16 stage */}
+      <section className="absolute inset-0 flex items-center justify-center md:py-4">
+        <div className="relative h-full w-full overflow-hidden bg-card md:aspect-[9/16] md:w-auto md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-glow)]">
           <TwitchPlayer ref={playerRef} channel={current?.user_login ?? null} />
+          {/* swipe surface (TikTok style) */}
+          <div
+            className="absolute inset-0 z-[5] touch-none"
+            onPointerDown={(e) => { swipeRef.current = { x: e.clientX, y: e.clientY, t: Date.now() }; }}
+            onPointerUp={(e) => {
+              const s = swipeRef.current; swipeRef.current = null; if (!s) return;
+              const dx = e.clientX - s.x, dy = e.clientY - s.y;
+              if (Math.max(Math.abs(dx), Math.abs(dy)) < 40) { playerRef.current?.togglePause(); return; }
+              if (Math.abs(dy) > Math.abs(dx)) { if (dy < 0) next(); else prev(); }
+              else if (dx < 0) setPanel("channel"); else setPanel(null);
+            }}
+            onWheel={(e) => { const n = Date.now(); if (n - wheelRef.current < 700 || Math.abs(e.deltaY) < 30) return; wheelRef.current = n; if (e.deltaY > 0) next(); else prev(); }}
+          />
           {!current && (
-            <div className="absolute inset-0 grid place-items-center text-muted-foreground font-display tracking-widest">
-              {loading ? "SCANNING TWITCH…" : error ? <span className="max-w-md text-center text-destructive">{error}</span> : "No live streams match this filter."}
+            <div className="absolute inset-0 z-[6] grid place-items-center p-6 text-center font-display tracking-widest text-muted-foreground">
+              {loading ? "SCANNING TWITCH…" : error ? <span className="text-destructive">{error}</span> : "No live streams match this filter."}
             </div>
           )}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[6] h-56 bg-gradient-to-t from-background/90 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-[6] h-24 bg-gradient-to-b from-background/80 to-transparent" />
+
+          {/* Top bar */}
+          <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <button data-gaze onClick={() => setPanel("discover")} className="glass truncate rounded-full px-3 py-1 text-xs font-mono">
+              {filterLabel} · {streams.length ? idx + 1 : 0}/{streams.length}
+            </button>
+            {trackOn ? (
+              <div className="flex gap-1.5">
+                <button data-gaze onClick={() => setPausedTrack((p) => !p)} className="btn-hud">{paused ? "▶" : "❚❚"}</button>
+                <button data-gaze onClick={stopTracking} className="btn-hud">Cam ✕</button>
+              </div>
+            ) : <button onClick={startTracking} className="btn-hud-primary whitespace-nowrap">👁 ✋ Enable</button>}
+          </header>
+
+          {/* Stream info */}
+          {current && (
+            <div key={current.id} className={`absolute bottom-0 left-0 right-20 z-10 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${dir === "up" ? "animate-slide-up" : "animate-slide-down"}`}>
+              <button data-gaze onClick={() => setPanel("channel")} className="font-display text-lg font-bold">@{current.user_name}</button>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="rounded bg-live px-1.5 py-0.5 font-bold text-live-foreground">LIVE</span>
+                <span>{fmt(current.viewer_count)} watching</span><span>·</span><span className="truncate">{current.game_name}</span>
+              </div>
+              <p className="mt-1.5 line-clamp-2 text-sm">{current.title}</p>
+            </div>
+          )}
+
+          {/* Right action column */}
+          <nav className="absolute bottom-24 right-2 z-20 flex flex-col items-center gap-3">
+            {current?.profile_image_url && (
+              <button data-gaze onClick={() => setPanel("channel")}><img src={current.profile_image_url} alt="" className="h-11 w-11 rounded-full ring-2 ring-primary" /></button>
+            )}
+            <RailBtn label="Info" icon="ⓘ" onClick={() => setPanel(panel === "channel" ? null : "channel")} />
+            <RailBtn label="Past" icon="⏪" onClick={() => setPanel("vods")} />
+            <RailBtn label="Clips" icon="✂" onClick={() => setPanel("clips")} />
+            <RailBtn label="Links" icon="🔗" onClick={() => setPanel("links")} />
+            <RailBtn label={muted ? "Muted" : "Sound"} icon={muted ? "🔇" : "🔊"} onClick={() => setMuted(playerRef.current?.toggleMute() ?? true)} />
+            <RailBtn label="Setup" icon="⚙" onClick={() => setPanel("settings")} />
+          </nav>
         </div>
       </section>
 
-      {/* Stream info overlay */}
-      {current && (
-        <div key={current.id} className={`absolute bottom-24 left-4 md:left-28 z-10 max-w-xl glass rounded-2xl p-4 ${dir === "up" ? "animate-slide-up" : "animate-slide-down"}`}>
-          <div className="flex items-center gap-3">
-            {current.profile_image_url && <img src={current.profile_image_url} alt="" className="h-12 w-12 rounded-full ring-2 ring-primary" />}
-            <div className="min-w-0">
-              <button data-gaze onClick={() => setPanel("channel")} className="font-display text-xl font-bold hover:text-primary">{current.user_name}</button>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className="rounded bg-live px-1.5 py-0.5 font-bold text-live-foreground">LIVE</span>
-                <span>{fmt(current.viewer_count)} watching</span><span>·</span><span>{current.game_name}</span><span>·</span><span>{current.language.toUpperCase()}</span>
-              </div>
-            </div>
-          </div>
-          <p className="mt-2 line-clamp-2 text-sm">{current.title}</p>
+      {/* Camera PiP */}
+      <div className={`glass fixed left-3 top-14 z-30 w-28 overflow-hidden rounded-xl md:left-6 md:top-6 md:w-56 ${trackOn ? "" : "hidden"}`}>
+        <video ref={camRef} muted playsInline className="aspect-video w-full -scale-x-100 object-cover" />
+        <div className="flex justify-between px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">
+          <span className={hud.face ? "text-primary" : "text-destructive"}>👁{hud.face ? "OK" : "—"}</span>
+          <span className={hud.hands ? "text-primary" : ""}>✋{hud.hands}</span>
+          <span className="uppercase text-primary">{hud.gesture}</span>
         </div>
-      )}
+      </div>
+      {trackErr && <div className="glass fixed inset-x-3 top-14 z-30 rounded-xl p-3 text-sm text-destructive">{trackErr}</div>}
 
-      {/* Left rail */}
-      <nav className="absolute left-4 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-3">
-        <RailBtn label="Prev" icon="▲" onClick={prev} />
-        <RailBtn label="Next" icon="▼" onClick={next} />
-        <RailBtn label="Info" icon="ⓘ" onClick={() => setPanel(panel === "channel" ? null : "channel")} />
-        <RailBtn label="VODs" icon="⏪" onClick={() => setPanel("vods")} />
-        <RailBtn label="Clips" icon="✂" onClick={() => setPanel("clips")} />
-        <RailBtn label="Links" icon="🔗" onClick={() => setPanel("links")} />
-        <RailBtn label="Find" icon="◎" onClick={() => setPanel("discover")} />
-        <RailBtn label="Sound" icon={muted ? "🔇" : "🔊"} onClick={() => setMuted(playerRef.current?.toggleMute() ?? true)} />
-        <RailBtn label="Setup" icon="⚙" onClick={() => setPanel("settings")} />
-      </nav>
-
-      {/* Top bar */}
-      <header className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between p-4 md:pl-28">
-        <div className="font-display text-2xl font-bold tracking-[0.3em] text-primary">STREAM<span className="text-foreground">VISION</span></div>
-        <div className="flex items-center gap-2">
-          <span className="glass rounded-full px-3 py-1 text-xs font-mono">{filterLabel} · {streams.length ? idx + 1 : 0}/{streams.length}</span>
-          {trackOn ? (
-            <>
-              <button data-gaze onClick={() => setPausedTrack((p) => !p)} className="btn-hud">{paused ? "Resume tracking" : "Pause tracking"}</button>
-              <button data-gaze onClick={stopTracking} className="btn-hud">Camera off</button>
-            </>
-          ) : <button onClick={startTracking} className="btn-hud-primary">Enable eye + hand control</button>}
-        </div>
-      </header>
-
-      {/* JARVIS + camera */}
-      <aside className="absolute bottom-4 right-4 top-20 z-20 hidden w-[24rem] flex-col gap-3 md:flex">
-        <div className="glass relative overflow-hidden rounded-2xl">
-          <video ref={camRef} muted playsInline className={`aspect-video w-full -scale-x-100 object-cover ${trackOn ? "" : "hidden"}`} />
-          {trackOn && <HandOverlay hud={hud} />}
-          {!trackOn && <div className="p-4 text-sm text-muted-foreground">Camera is off. Video never leaves your device — tracking runs locally.{trackErr && <div className="mt-2 text-destructive">{trackErr}</div>}</div>}
-          {trackOn && (
-            <div className="grid grid-cols-4 gap-1 p-2 font-mono text-[10px] text-muted-foreground">
-              <span>FPS {hud.fps.toFixed(0)}</span><span className={hud.face ? "text-primary" : "text-destructive"}>EYES {hud.face ? "OK" : "LOST"}</span>
-              <span className={hud.hands ? "text-primary" : ""}>HANDS {hud.hands}</span><span className="text-primary uppercase">{hud.gesture}</span>
-            </div>
-          )}
-        </div>
-        <div className="glass flex min-h-0 flex-1 flex-col rounded-2xl p-4">
-          <div className="mb-2 flex items-center gap-2 font-display text-sm tracking-[0.3em] text-primary"><span className="jarvis-orb" />J.A.R.V.I.S.</div>
-          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto text-sm">
-            {log.map((m, i) => <div key={i} className={m.who === "jarvis" ? "text-primary" : "text-muted-foreground"}>{m.who === "jarvis" ? "› " : "you: "}{m.text}</div>)}
+      {/* ANOMALYXIS bubble */}
+      {aiOpen && (
+        <div className="glass fixed bottom-24 right-3 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-3xl p-4 animate-slide-up md:right-6">
+          <div className="mb-2 font-display text-xs tracking-[0.35em] text-primary">ANOMALYXIS</div>
+          <div className="max-h-48 space-y-1.5 overflow-y-auto text-sm">
+            {log.slice(-4).map((m, i) => <div key={i} className={m.who === "jarvis" ? "text-foreground" : "text-right text-muted-foreground"}>{m.text}</div>)}
           </div>
           <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (cmd.trim()) void run(cmd); setCmd(""); }}>
-            <input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder="Show streams in Spanish…" className="flex-1 rounded-lg border border-input bg-input/30 px-3 py-2 text-sm outline-none focus:border-primary" />
-            <button data-gaze type="button" onClick={listen} className={`btn-hud ${listening ? "text-primary" : ""}`}>🎙</button>
+            <input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder="Or type a command…" className="min-w-0 flex-1 rounded-full border border-input bg-input/30 px-3 py-2 text-sm outline-none focus:border-primary" />
           </form>
         </div>
-      </aside>
+      )}
+      <button
+        data-gaze
+        aria-label="Talk to Anomalyxis"
+        onClick={() => { setAiOpen(true); listen(); }}
+        onContextMenu={(e) => { e.preventDefault(); setAiOpen((o) => !o); }}
+        className={`ai-bubble fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 z-40 md:right-6 ${listening ? "ai-bubble-listening" : ""}`}
+      >
+        <span className="sr-only">Anomalyxis</span>
+      </button>
+      {aiOpen && <button onClick={() => setAiOpen(false)} className="fixed bottom-6 right-20 z-40 text-xs text-muted-foreground md:right-24">hide</button>}
 
-      {/* Panels */}
+      {/* Panels: bottom sheet */}
       {panel && (
-        <div className="absolute inset-y-4 left-24 z-30 w-[min(36rem,calc(100vw-7rem))] glass rounded-3xl p-6 overflow-y-auto animate-slide-up">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-xl font-bold uppercase tracking-widest text-primary">{panel}</h2>
-            <button data-gaze onClick={() => setPanel(null)} className="btn-hud">Close ✕</button>
+        <div className="glass fixed inset-x-0 bottom-0 z-30 max-h-[75dvh] overflow-y-auto rounded-t-3xl p-5 animate-slide-up md:inset-x-auto md:left-1/2 md:w-[32rem] md:-translate-x-1/2">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/40" />
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-lg font-bold uppercase tracking-widest text-primary">{panel === "vods" ? "past streams" : panel}</h2>
+            <button data-gaze onClick={() => setPanel(null)} className="btn-hud">✕</button>
           </div>
-          <div className="mb-4 flex flex-wrap gap-2">
-            {(["channel", "vods", "clips", "links"] as const).map((p) => <button key={p} data-gaze onClick={() => setPanel(p)} className={`btn-hud ${panel === p ? "text-primary border-primary" : ""}`}>{p}</button>)}
-          </div>
+          {panel !== "settings" && panel !== "discover" && (
+            <div className="mb-4 flex gap-2 overflow-x-auto">
+              {(["channel", "vods", "clips", "links"] as const).map((p) => <button key={p} data-gaze onClick={() => setPanel(p)} className={`btn-hud shrink-0 ${panel === p ? "border-primary text-primary" : ""}`}>{p === "vods" ? "past" : p}</button>)}
+            </div>
+          )}
           {panel === "settings" ? (
             <Settings {...{ eyesOn, setEyesOn, handsOn, setHandsOn, dwell, setDwell, zone, setZone, pinchSens, setPinchSens, blinkConfirm, setBlinkConfirm }} onCalibrate={() => { if (!trackOn) return say("Enable the camera first."); setPanel(null); setCalibStep(0); }} />
           ) : panel === "discover" ? (
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2">
               <button data-gaze onClick={() => applyFilters({})} className="btn-hud col-span-3">All top live streams</button>
               {games.map((g) => (
-                <button key={g.id} data-gaze onClick={() => applyFilters({ ...filters, gameId: g.id, gameName: g.name })} className="group overflow-hidden rounded-xl border border-border text-left">
-                  <img src={g.box_art_url.replace("{width}", "188").replace("{height}", "250")} alt="" className="aspect-[3/4] w-full object-cover transition group-hover:scale-105" />
+                <button key={g.id} data-gaze onClick={() => applyFilters({ ...filters, gameId: g.id, gameName: g.name })} className="overflow-hidden rounded-xl border border-border text-left">
+                  <img src={g.box_art_url.replace("{width}", "188").replace("{height}", "250")} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover" />
                   <div className="truncate p-1 text-xs">{g.name}</div>
                 </button>
               ))}
@@ -359,15 +386,13 @@ function StreamVision() {
 
 function RailBtn({ label, icon, onClick }: { label: string; icon: string; onClick: () => void }) {
   return (
-    <button data-gaze onClick={onClick} className="glass group flex h-14 w-14 flex-col items-center justify-center rounded-2xl text-lg transition hover:border-primary hover:text-primary">
-      <span>{icon}</span><span className="text-[9px] uppercase tracking-wider text-muted-foreground">{label}</span>
+    <button data-gaze onClick={onClick} className="flex flex-col items-center gap-0.5 text-xl drop-shadow transition hover:text-primary">
+      <span className="glass grid h-11 w-11 place-items-center rounded-full">{icon}</span>
+      <span className="text-[10px] font-semibold">{label}</span>
     </button>
   );
 }
 
-function HandOverlay({ hud }: { hud: { gesture: Gesture } }) {
-  return <div className="absolute left-2 top-2 rounded bg-background/70 px-2 py-0.5 font-mono text-[10px] text-primary">gesture: {hud.gesture}</div>;
-}
 
 function ChannelPanel({ tab, d, onVod, onTwitch }: { tab: Panel; d: Details; onVod: (id: string) => void; onTwitch: () => void }) {
   if (!d.user) return <div className="text-muted-foreground">Channel unavailable.</div>;

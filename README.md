@@ -16,7 +16,7 @@
 
 Welcome to **XTIME** — an innovative interactive streaming platform designed to transform how people discover, watch, and interact with live content.
 
-Inspired by the immersive, vertical browsing experience of TikTok, XTIME brings Twitch live streams into a new interface where users can navigate content using natural movements.
+Inspired by the immersive, vertical browsing experience of  XTIME brings Twitch live streams into a new interface where users can navigate content using natural movements.
 
 Instead of relying exclusively on traditional touch controls, XTIME introduces hands-free interaction through **eye tracking and hand tracking**.
 
